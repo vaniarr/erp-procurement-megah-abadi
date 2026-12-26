@@ -1,0 +1,6 @@
+{
+  "name": "PT Megah Abadi — ERP Procurement (MR-PR-PO)",
+  "description": "Dashboard ERP modul pengadaan (Material Requisition, Purchase Requisition, Purchase Order) terintegrasi untuk PT Megah Abadi dengan simulasi multi-peran, evaluasi vendor, integrasi Warehouse & Finance, dan cetak dokumen resmi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
