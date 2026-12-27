@@ -511,15 +511,6 @@ export default function App() {
               <p className="text-xs text-slate-500 truncate mt-0.5">{currentMeta.subtitle}</p>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setResetModalOpen(true)}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Reset Data Demo
-          </button>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-[1360px] w-full mx-auto no-print">

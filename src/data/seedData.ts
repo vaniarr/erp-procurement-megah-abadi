@@ -1,6 +1,6 @@
 import { ERPState } from '../types/erp';
 
-export const STORAGE_KEY = 'pt_megah_abadi_erp_simple_v1';
+export const STORAGE_KEY = 'pt_megah_abadi_erp_simple_v2';
 
 export const INITIAL_ERP_STATE: ERPState = {
   materials: [
@@ -140,6 +140,7 @@ export const INITIAL_ERP_STATE: ERPState = {
     },
   ],
   mrs: [
+    // Rantai 001 (Selesai)
     {
       id: 'mr-1',
       docNumber: 'MR-2026-001',
@@ -159,13 +160,54 @@ export const INITIAL_ERP_STATE: ERPState = {
       status: 'Diproses ke PR',
       linkedPrNumber: 'PR-2026-001',
     },
+    // Rantai 002 (Aktif di Warehouse & Finance)
     {
       id: 'mr-2',
       docNumber: 'MR-2026-002',
-      date: '2026-12-18',
+      date: '2026-12-15',
       requester: 'Budi Santoso',
+      department: 'Produksi',
+      notes: 'Kebutuhan kait rantai kalung untuk penyelesaian batch akhir tahun.',
+      items: [
+        {
+          materialId: 'mat-6',
+          materialCode: 'SC-KAI-001',
+          materialName: 'Kait Rantai Kalung (Clasp)',
+          uom: 'pcs',
+          qty: 300,
+        },
+      ],
+      status: 'Diproses ke PR',
+      linkedPrNumber: 'PR-2026-002',
+    },
+    // Rantai 003 (PO menunggu approval)
+    {
+      id: 'mr-3',
+      docNumber: 'MR-2026-003',
+      date: '2026-12-18',
+      requester: 'Rina Wijaya',
       department: 'Gudang',
-      notes: 'Stok batu zircon putih di bawah batas minimum.',
+      notes: 'Penambahan stok kemasan kotak velvet untuk pengiriman ritel.',
+      items: [
+        {
+          materialId: 'mat-7',
+          materialCode: 'PD-BOX-001',
+          materialName: 'Kotak Velvet Perhiasan',
+          uom: 'pcs',
+          qty: 500,
+        },
+      ],
+      status: 'Diproses ke PR',
+      linkedPrNumber: 'PR-2026-003',
+    },
+    // Rantai 004 (PR disetujui, siap terbitkan PO)
+    {
+      id: 'mr-4',
+      docNumber: 'MR-2026-004',
+      date: '2026-12-21',
+      requester: 'Rina Wijaya',
+      department: 'Gudang',
+      notes: 'Stok batu zircon putih di bawah batas minimum (180 / min 300 pcs).',
       items: [
         {
           materialId: 'mat-3',
@@ -176,12 +218,33 @@ export const INITIAL_ERP_STATE: ERPState = {
         },
       ],
       status: 'Diproses ke PR',
-      linkedPrNumber: 'PR-2026-002',
+      linkedPrNumber: 'PR-2026-004',
     },
+    // Rantai 005 (PR menunggu approval)
     {
-      id: 'mr-3',
-      docNumber: 'MR-2026-003',
+      id: 'mr-5',
+      docNumber: 'MR-2026-005',
       date: '2026-12-23',
+      requester: 'Budi Santoso',
+      department: 'Produksi',
+      notes: 'Stok cairan krum rhodium menipis (4 / min 5 liter).',
+      items: [
+        {
+          materialId: 'mat-5',
+          materialCode: 'PD-KRM-001',
+          materialName: 'Cairan Krum Rhodium',
+          uom: 'liter',
+          qty: 3,
+        },
+      ],
+      status: 'Diproses ke PR',
+      linkedPrNumber: 'PR-2026-005',
+    },
+    // Rantai 006 (MR baru, siap diproses ke PR)
+    {
+      id: 'mr-6',
+      docNumber: 'MR-2026-006',
+      date: '2026-12-25',
       requester: 'Budi Santoso',
       department: 'Produksi',
       notes: 'Stok Emas 24K menipis (120 g / min 200 g), perlu restock segera.',
@@ -198,6 +261,7 @@ export const INITIAL_ERP_STATE: ERPState = {
     },
   ],
   prs: [
+    // Rantai 001 (Selesai)
     {
       id: 'pr-1',
       docNumber: 'PR-2026-001',
@@ -224,11 +288,66 @@ export const INITIAL_ERP_STATE: ERPState = {
       decisionNote: 'Disetujui sesuai anggaran produksi.',
       decisionAt: '2026-12-12',
     },
+    // Rantai 002 (Aktif di Warehouse & Finance)
     {
       id: 'pr-2',
       docNumber: 'PR-2026-002',
-      date: '2026-12-19',
+      date: '2026-12-16',
       mrNumber: 'MR-2026-002',
+      selectedVendorId: 'vnd-2',
+      selectedVendorName: 'CV Jaya Perak Abadi',
+      vendorPriceIndex: 0.97,
+      leadTimeDays: 5,
+      items: [
+        {
+          materialId: 'mat-6',
+          materialCode: 'SC-KAI-001',
+          materialName: 'Kait Rantai Kalung (Clasp)',
+          uom: 'pcs',
+          qty: 300,
+          estimatedUnitPrice: 17945,
+        },
+      ],
+      totalEstimated: 5383500,
+      status: 'Diproses ke PO',
+      linkedPoNumber: 'PO-2026-002',
+      notes: 'Harga lebih hemat ±3% dari harga standar.',
+      decisionNote: 'Disetujui untuk diterbitkan PO.',
+      decisionAt: '2026-12-16',
+    },
+    // Rantai 003 (PO menunggu approval)
+    {
+      id: 'pr-3',
+      docNumber: 'PR-2026-003',
+      date: '2026-12-19',
+      mrNumber: 'MR-2026-003',
+      selectedVendorId: 'vnd-5',
+      selectedVendorName: 'CV Sumber Packindo',
+      vendorPriceIndex: 0.98,
+      leadTimeDays: 6,
+      items: [
+        {
+          materialId: 'mat-7',
+          materialCode: 'PD-BOX-001',
+          materialName: 'Kotak Velvet Perhiasan',
+          uom: 'pcs',
+          qty: 500,
+          estimatedUnitPrice: 31360,
+        },
+      ],
+      totalEstimated: 15680000,
+      status: 'Diproses ke PO',
+      linkedPoNumber: 'PO-2026-003',
+      notes: 'Termasuk gratis sablon foil emas untuk pemesanan ≥ 400 pcs.',
+      decisionNote: 'Disetujui, lanjut penerbitan PO.',
+      decisionAt: '2026-12-19',
+    },
+    // Rantai 004 (PR disetujui, siap terbitkan PO)
+    {
+      id: 'pr-4',
+      docNumber: 'PR-2026-004',
+      date: '2026-12-22',
+      mrNumber: 'MR-2026-004',
       selectedVendorId: 'vnd-3',
       selectedVendorName: 'PT Gemstone Permata Indah',
       vendorPriceIndex: 1.02,
@@ -245,15 +364,16 @@ export const INITIAL_ERP_STATE: ERPState = {
       ],
       totalEstimated: 9180000,
       status: 'Disetujui',
-      notes: 'Siap diterbitkan menjadi PO.',
+      notes: 'Kualitas grade AAA sesuai spesifikasi desain.',
       decisionNote: 'Prioritaskan pengadaan agar produksi tidak berhenti.',
-      decisionAt: '2026-12-20',
+      decisionAt: '2026-12-22',
     },
+    // Rantai 005 (PR menunggu approval)
     {
-      id: 'pr-3',
-      docNumber: 'PR-2026-003',
-      date: '2026-12-22',
-      mrNumber: 'MR-2026-002',
+      id: 'pr-5',
+      docNumber: 'PR-2026-005',
+      date: '2026-12-24',
+      mrNumber: 'MR-2026-005',
       selectedVendorId: 'vnd-4',
       selectedVendorName: 'CV Kimia Kilau Mandiri',
       vendorPriceIndex: 0.99,
@@ -274,6 +394,7 @@ export const INITIAL_ERP_STATE: ERPState = {
     },
   ],
   pos: [
+    // Rantai 001 (Selesai)
     {
       id: 'po-1',
       docNumber: 'PO-2026-001',
@@ -309,16 +430,17 @@ export const INITIAL_ERP_STATE: ERPState = {
       financeConfirmedAt: '2026-12-16',
       invoiceNumber: 'INV-LMN-2026-0841',
     },
+    // Rantai 002 (Aktif di Warehouse & Finance)
     {
       id: 'po-2',
       docNumber: 'PO-2026-002',
-      date: '2026-12-20',
-      mrNumber: 'MR-2025-198',
-      prNumber: 'PR-2025-114',
+      date: '2026-12-17',
+      mrNumber: 'MR-2026-002',
+      prNumber: 'PR-2026-002',
       vendorId: 'vnd-2',
       vendorName: 'CV Jaya Perak Abadi',
       vendorContact: 'sales@jayaperakabadi.id',
-      estimatedDeliveryDate: '2026-12-25',
+      estimatedDeliveryDate: '2026-12-22',
       leadTimeDays: 5,
       paymentTerms: 'Net 30',
       items: [
@@ -335,20 +457,21 @@ export const INITIAL_ERP_STATE: ERPState = {
       status: 'Approved',
       notes: 'Kemas rapi per 50 pcs dalam plastik zip.',
       decisionNote: 'PO siap diterima Warehouse & dicatat Finance.',
-      decisionAt: '2026-12-20',
+      decisionAt: '2026-12-17',
       warehouseConfirmed: false,
       financeConfirmed: false,
     },
+    // Rantai 003 (PO menunggu approval)
     {
       id: 'po-3',
       docNumber: 'PO-2026-003',
-      date: '2026-12-24',
-      mrNumber: 'MR-2025-199',
-      prNumber: 'PR-2025-115',
+      date: '2026-12-20',
+      mrNumber: 'MR-2026-003',
+      prNumber: 'PR-2026-003',
       vendorId: 'vnd-5',
       vendorName: 'CV Sumber Packindo',
       vendorContact: 'marketing@sumberpackindo.id',
-      estimatedDeliveryDate: '2026-12-30',
+      estimatedDeliveryDate: '2026-12-26',
       leadTimeDays: 6,
       paymentTerms: 'Net 14',
       items: [
