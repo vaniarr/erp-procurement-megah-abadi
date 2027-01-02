@@ -7,10 +7,13 @@ const STATUS_STYLES: Record<string, string> = {
   Menunggu: 'bg-amber-50 text-amber-800 border border-amber-200',
   'Menunggu Barang': 'bg-amber-50 text-amber-800 border border-amber-200',
   'Belum Diterima': 'bg-amber-50 text-amber-800 border border-amber-200',
+  'Pembayaran Ditahan': 'bg-amber-50 text-amber-800 border border-amber-200',
   // Biru: Diproses / Siap Dibayar
   'Diproses ke PR': 'bg-sky-50 text-sky-800 border border-sky-200',
   'Diproses ke PO': 'bg-sky-50 text-sky-800 border border-sky-200',
   'Siap Dibayar': 'bg-sky-50 text-sky-800 border border-sky-200',
+  Masuk: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  Keluar: 'bg-amber-50 text-amber-800 border border-amber-200',
   // Hijau: Approved / Disetujui / Aman / Diterima / Dicatat / Lunas
   Disetujui: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
   Approved: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
@@ -19,8 +22,11 @@ const STATUS_STYLES: Record<string, string> = {
   'Sudah Diterima': 'bg-emerald-50 text-emerald-800 border border-emerald-200',
   Dicatat: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
   Lunas: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-  // Merah: Ditolak / Menipis
+  // Merah: Ditolak / Reject / Menipis
   Ditolak: 'bg-rose-50 text-rose-800 border border-rose-200',
+  'Reject / Ditolak': 'bg-rose-50 text-rose-800 border border-rose-200',
+  'WH: Reject': 'bg-rose-50 text-rose-800 border border-rose-200',
+  'Ditolak Manager — Tidak Diterima': 'bg-rose-50 text-rose-800 border border-rose-200',
   Menipis: 'bg-rose-50 text-rose-800 border border-rose-200',
 };
 

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Printer, X } from 'lucide-react';
 import { ERPState, PrintDocRef } from '../types/erp';
 import { formatDateID, formatNumber, formatRupiah } from '../utils/format';
+import { hitungEstimasiKirim } from '../utils/deliveryDate';
 import { BrandMark, StatusBadge } from './StatusBadge';
 
 interface PrintPreviewModalProps {
@@ -36,29 +37,28 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
 
   if (!mr && !pr && !po) return null;
 
+  const hidePrices = Boolean(docRef.hidePrices);
+
   const titleMap = {
     MR: 'MATERIAL REQUISITION (MR)',
     PR: 'PURCHASE REQUISITION (PR)',
-    PO: 'PURCHASE ORDER (PO)',
+    PO: hidePrices ? 'PURCHASE ORDER — VERSI WAREHOUSE' : 'PURCHASE ORDER (PO)',
   };
 
   const docNumber = mr?.docNumber ?? pr?.docNumber ?? po?.docNumber ?? '';
   const docDate = mr?.date ?? pr?.date ?? po?.date ?? '';
   const status = mr?.status ?? pr?.status ?? po?.status ?? '';
 
-  const diajukanOleh = mr
+  const diajukanRole = mr
     ? `${mr.requester} (${mr.department})`
     : 'Staff Procurement';
 
-  const disetujuiOleh = mr
-    ? mr.status === 'Diproses ke PR'
-      ? 'Staff Procurement'
-      : '-'
-    : status === 'Disetujui' || status === 'Approved' || status === 'Diproses ke PO'
-    ? 'Manager Procurement'
-    : status === 'Ditolak'
-    ? 'Ditolak Manager'
-    : 'Menunggu Approval';
+  const isManagerApproved =
+    status === 'Disetujui' || status === 'Approved' || status === 'Diproses ke PO';
+  const isManagerRejected = status === 'Ditolak';
+
+  const signedDate = pr?.signedAt ?? pr?.decisionAt ?? po?.signedAt ?? po?.decisionAt;
+  const poEstimate = po ? hitungEstimasiKirim(po.date, po.leadTimeDays) : null;
 
   return (
     <div
@@ -71,7 +71,9 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
         {/* Toolbar (hidden when printing) */}
         <div className="no-print flex items-center justify-between gap-3 bg-[#0F172A] text-white px-5 py-3 rounded-t-xl">
           <div className="min-w-0">
-            <p className="text-xs text-slate-300">Pratinjau Dokumen Resmi</p>
+            <p className="text-xs text-slate-300">
+              {hidePrices ? 'Preview / View Order (Warehouse — Tanpa Harga)' : 'Pratinjau Dokumen Resmi'}
+            </p>
             <p className="text-sm font-mono font-semibold truncate">{docNumber}</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -155,7 +157,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   </div>
                 </>
               )}
-              {po && (
+              {po && poEstimate && (
                 <>
                   <div className="flex gap-2">
                     <span className="w-28 text-slate-500 shrink-0">Referensi</span>
@@ -165,11 +167,14 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   </div>
                   <div className="flex gap-2">
                     <span className="w-28 text-slate-500 shrink-0">Estimasi Kirim</span>
-                    <span className="tabular-nums">: {formatDateID(po.estimatedDeliveryDate)}</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="w-28 text-slate-500 shrink-0">Termin Bayar</span>
-                    <span>: {po.paymentTerms}</span>
+                    <div>
+                      <span className="font-medium tabular-nums">
+                        : {formatDateID(poEstimate.tanggal)}
+                      </span>
+                      <span className="block text-[10px] text-slate-500 pl-2">
+                        {poEstimate.skippedSummary}
+                      </span>
+                    </div>
                   </div>
                 </>
               )}
@@ -182,9 +187,9 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   {pr?.selectedVendorName ?? po?.vendorName}
                 </p>
                 <p className="text-xs text-slate-600">
-                  Estimasi lead time: {pr?.leadTimeDays ?? po?.leadTimeDays} hari
+                  Estimasi lead time: {pr?.leadTimeDays ?? po?.leadTimeDays} hari (Sabtu aktif)
                 </p>
-                {po && <p className="text-xs text-slate-500">{po.vendorContact}</p>}
+                {po && !hidePrices && <p className="text-xs text-slate-500">{po.vendorContact}</p>}
               </div>
             )}
           </div>
@@ -195,11 +200,11 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               <thead>
                 <tr className="bg-slate-100 border-y border-slate-300 text-slate-700">
                   <th className="text-center py-2.5 px-2 w-10">No</th>
-                  <th className="text-left py-2.5 px-3">Kode</th>
+                  <th className="text-left py-2.5 px-3">Kode Material</th>
                   <th className="text-left py-2.5 px-3">Nama Material</th>
                   <th className="text-right py-2.5 px-3">Qty</th>
                   <th className="text-left py-2.5 px-2">Satuan</th>
-                  {(pr || po) && (
+                  {(pr || po) && !hidePrices && (
                     <>
                       <th className="text-right py-2.5 px-3">Harga Satuan</th>
                       <th className="text-right py-2.5 px-3">Subtotal</th>
@@ -228,12 +233,16 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                       {formatNumber(i.qty)}
                     </td>
                     <td className="py-2.5 px-2">{i.uom}</td>
-                    <td className="text-right py-2.5 px-3 font-mono tabular-nums">
-                      {formatRupiah(i.estimatedUnitPrice)}
-                    </td>
-                    <td className="text-right py-2.5 px-3 font-mono font-semibold tabular-nums">
-                      {formatRupiah(i.qty * i.estimatedUnitPrice)}
-                    </td>
+                    {!hidePrices && (
+                      <>
+                        <td className="text-right py-2.5 px-3 font-mono tabular-nums">
+                          {formatRupiah(i.estimatedUnitPrice)}
+                        </td>
+                        <td className="text-right py-2.5 px-3 font-mono font-semibold tabular-nums">
+                          {formatRupiah(i.qty * i.estimatedUnitPrice)}
+                        </td>
+                      </>
+                    )}
                   </tr>
                 ))}
                 {po?.items.map((i, idx) => (
@@ -245,18 +254,22 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                       {formatNumber(i.qty)}
                     </td>
                     <td className="py-2.5 px-2">{i.uom}</td>
-                    <td className="text-right py-2.5 px-3 font-mono tabular-nums">
-                      {formatRupiah(i.unitPrice)}
-                    </td>
-                    <td className="text-right py-2.5 px-3 font-mono font-semibold tabular-nums">
-                      {formatRupiah(i.qty * i.unitPrice)}
-                    </td>
+                    {!hidePrices && (
+                      <>
+                        <td className="text-right py-2.5 px-3 font-mono tabular-nums">
+                          {formatRupiah(i.unitPrice)}
+                        </td>
+                        <td className="text-right py-2.5 px-3 font-mono font-semibold tabular-nums">
+                          {formatRupiah(i.qty * i.unitPrice)}
+                        </td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
 
-            {(pr || po) && (
+            {(pr || po) && !hidePrices && (
               <div className="flex justify-end mt-4">
                 <div className="w-64 pt-2 border-t-2 border-[#0F172A] flex justify-between text-sm font-bold">
                   <span>{pr ? 'Estimasi Total' : 'Total Harga'}</span>
@@ -275,26 +288,74 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             </div>
           )}
 
-          {/* Signatures */}
+          {/* Digital Signature Blocks */}
           <div className="grid grid-cols-2 gap-10 pt-6 border-t border-slate-200 text-xs text-center">
             <div>
               <p className="text-slate-500">Diajukan Oleh,</p>
-              <div className="h-14" />
-              <p className="font-semibold text-slate-900 border-t border-slate-300 pt-1.5 inline-block min-w-[180px]">
-                {diajukanOleh}
+              <div className="h-20 flex flex-col items-center justify-center">
+                <span className="font-mono text-xs font-bold tracking-[0.2em] px-3.5 py-1.5 border-2 border-slate-700 text-slate-800 rounded rotate-[-3deg] select-none">
+                  SIGNED
+                </span>
+                <span className="text-[10px] text-slate-400 mt-1.5 tabular-nums">
+                  {formatDateID(docDate)} · Ditandatangani secara digital
+                </span>
+              </div>
+              <p className="font-semibold text-slate-900 border-t border-slate-300 pt-1.5 inline-block min-w-[190px]">
+                {diajukanRole}
               </p>
             </div>
+
             <div>
               <p className="text-slate-500">Disetujui Oleh,</p>
-              <div className="h-14" />
-              <p className="font-semibold text-slate-900 border-t border-slate-300 pt-1.5 inline-block min-w-[180px]">
-                {disetujuiOleh}
+              <div className="h-20 flex flex-col items-center justify-center">
+                {mr ? (
+                  mr.status === 'Diproses ke PR' ? (
+                    <>
+                      <span className="font-mono text-xs font-bold tracking-[0.15em] px-3.5 py-1.5 border-2 border-teal-700 bg-teal-50 text-teal-800 rounded rotate-[-2deg] select-none">
+                        ✓ SIGNED · PROSES PR
+                      </span>
+                      <span className="text-[10px] text-slate-400 mt-1.5">
+                        Ditandatangani secara digital
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-xs italic text-slate-400">
+                      (Menunggu Tanda Tangan)
+                    </span>
+                  )
+                ) : isManagerApproved ? (
+                  <>
+                    <span className="font-mono text-xs font-bold tracking-[0.14em] px-3.5 py-1.5 border-2 border-emerald-700 bg-emerald-50 text-emerald-800 rounded rotate-[-2deg] select-none">
+                      ✓ SIGNED · APPROVED
+                    </span>
+                    <span className="text-[10px] text-slate-500 mt-1.5 tabular-nums">
+                      {signedDate ? `${formatDateID(signedDate)} · ` : ''}Ditandatangani secara digital
+                    </span>
+                  </>
+                ) : isManagerRejected ? (
+                  <>
+                    <span className="font-mono text-xs font-bold tracking-[0.18em] px-3.5 py-1.5 border-2 border-rose-700 bg-rose-50 text-rose-800 rounded rotate-[-3deg] select-none">
+                      REJECTED
+                    </span>
+                    <span className="text-[10px] text-rose-600 mt-1.5 tabular-nums">
+                      {po?.decisionNote ?? pr?.decisionNote ?? 'Ditolak Manager Procurement'}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs italic text-slate-400">
+                    (Menunggu Tanda Tangan)
+                  </span>
+                )}
+              </div>
+              <p className="font-semibold text-slate-900 border-t border-slate-300 pt-1.5 inline-block min-w-[190px]">
+                {mr ? 'Staff Procurement' : 'Manager Procurement'}
               </p>
             </div>
           </div>
 
           <p className="text-[10px] text-slate-400 text-center mt-8">
-            Dokumen dicetak dari Sistem Procurement PT Megah Abadi.
+            Dokumen dicetak dari Sistem Procurement PT Megah Abadi
+            {hidePrices ? ' · Salinan Operasional Warehouse (Tanpa Nominal Harga).' : '.'}
           </p>
         </div>
       </div>

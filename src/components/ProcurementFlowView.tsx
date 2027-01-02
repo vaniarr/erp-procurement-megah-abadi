@@ -21,7 +21,6 @@ import {
   PurchaseRequisition,
 } from '../types/erp';
 import {
-  addDaysISO,
   createId,
   findActiveOrdersForMaterial,
   formatDateID,
@@ -30,6 +29,7 @@ import {
   generateNextDocNumber,
   todayISO,
 } from '../utils/format';
+import { hitungEstimasiKirim } from '../utils/deliveryDate';
 import { Modal } from './Modal';
 import { StatusBadge } from './StatusBadge';
 
@@ -83,7 +83,6 @@ export const ProcurementFlowView: React.FC<ProcurementFlowViewProps> = ({
   // ---- PO Form Modal ----
   const [poModalOpen, setPoModalOpen] = useState(false);
   const [poSourcePrId, setPoSourcePrId] = useState('');
-  const [poPaymentTerms, setPoPaymentTerms] = useState<'COD' | 'Net 14' | 'Net 30'>('Net 14');
   const [poNotes, setPoNotes] = useState('');
 
   // ---- Simple Approve / Reject note modal ----
@@ -107,8 +106,8 @@ export const ProcurementFlowView: React.FC<ProcurementFlowViewProps> = ({
       setMrMaterialId(prefillMRMaterial.id);
       setMrQty(suggestedQty);
       setMrNotes(
-        prefillMRMaterial.currentStock < prefillMRMaterial.minStock
-          ? `Restock karena stok (${formatNumber(prefillMRMaterial.currentStock)}) di bawah batas minimum (${formatNumber(prefillMRMaterial.minStock)} ${prefillMRMaterial.uom}).`
+        prefillMRMaterial.currentStock <= prefillMRMaterial.minStock
+          ? `Restock karena stok (${formatNumber(prefillMRMaterial.currentStock)}) mencapai/di bawah batas minimum (${formatNumber(prefillMRMaterial.minStock)} ${prefillMRMaterial.uom}).`
           : ''
       );
       onTabChange('mr');
@@ -119,7 +118,7 @@ export const ProcurementFlowView: React.FC<ProcurementFlowViewProps> = ({
 
   const openNewMR = () => {
     const firstLow =
-      state.materials.find((m) => m.currentStock < m.minStock) ?? state.materials[0];
+      state.materials.find((m) => m.currentStock <= m.minStock) ?? state.materials[0];
     setMrDept('Produksi');
     setMrRequester('Budi Santoso');
     setMrMaterialId(firstLow?.id ?? '');
@@ -248,7 +247,6 @@ export const ProcurementFlowView: React.FC<ProcurementFlowViewProps> = ({
   // Start PO flow from an approved PR
   const startPOFromPR = (pr: PurchaseRequisition) => {
     setPoSourcePrId(pr.id);
-    setPoPaymentTerms('Net 14');
     setPoNotes(pr.notes);
     onTabChange('po');
     setPoModalOpen(true);
@@ -256,12 +254,16 @@ export const ProcurementFlowView: React.FC<ProcurementFlowViewProps> = ({
 
   const poSourcePr = state.prs.find((p) => p.id === poSourcePrId);
   const poVendor = state.vendors.find((v) => v.id === poSourcePr?.selectedVendorId);
+  const poPreviewEstimate = poSourcePr
+    ? hitungEstimasiKirim(todayISO(), poVendor?.leadTimeDays ?? poSourcePr.leadTimeDays)
+    : null;
 
   const handleSubmitPO = (e: React.FormEvent) => {
     e.preventDefault();
     if (!poSourcePr) return;
     const date = todayISO();
     const leadTime = poVendor?.leadTimeDays ?? poSourcePr.leadTimeDays;
+    const estimate = hitungEstimasiKirim(date, leadTime);
     const poItems = poSourcePr.items.map((i) => ({
       materialId: i.materialId,
       materialCode: i.materialCode,
@@ -283,13 +285,13 @@ export const ProcurementFlowView: React.FC<ProcurementFlowViewProps> = ({
       vendorId: poSourcePr.selectedVendorId,
       vendorName: poSourcePr.selectedVendorName,
       vendorContact: poVendor?.contact ?? '-',
-      estimatedDeliveryDate: addDaysISO(date, leadTime),
+      estimatedDeliveryDate: estimate.tanggal,
       leadTimeDays: leadTime,
-      paymentTerms: poPaymentTerms,
       items: poItems,
       totalAmount: poItems.reduce((s, i) => s + i.qty * i.unitPrice, 0),
       status: 'Menunggu Approval',
       notes: poNotes.trim(),
+      warehouseStatus: 'pending',
       warehouseConfirmed: false,
       financeConfirmed: false,
     };
@@ -649,46 +651,71 @@ export const ProcurementFlowView: React.FC<ProcurementFlowViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {sortedPOs.map((po) => (
-                  <tr key={po.id} className="hover:bg-slate-50/70 align-top">
-                    <td className="py-3 pr-3 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
-                      {po.docNumber}
-                      <div className="text-[11px] font-sans font-normal text-slate-500 tabular-nums mt-0.5">
-                        {formatDateID(po.date)}
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">
-                      <div>{po.prNumber}</div>
-                      <div className="text-[11px] text-slate-400">{po.mrNumber}</div>
-                    </td>
-                    <td className="py-3 px-3 text-xs">
-                      <div className="font-semibold text-slate-900">{po.vendorName}</div>
-                      <div className="text-slate-600 mt-0.5">
-                        {po.items
-                          .map((i) => `${i.materialName} (${formatNumber(i.qty)} ${i.uom})`)
-                          .join(', ')}
-                      </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">
-                        Termin: {po.paymentTerms}
-                        {po.decisionNote ? ` · ${po.decisionNote}` : ''}
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 text-xs text-slate-700 tabular-nums whitespace-nowrap">
-                      {formatDateID(po.estimatedDeliveryDate)}
-                      <div className="text-[11px] text-slate-400">LT {po.leadTimeDays} hari</div>
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                      {formatRupiah(po.totalAmount)}
-                    </td>
-                    <td className="py-3 px-3">
-                      <StatusBadge status={po.status} />
-                      {po.status === 'Approved' && (
-                        <div className="text-[11px] text-slate-500 mt-1">
-                          WH: {po.warehouseConfirmed ? 'Diterima' : 'Belum'} · Fin:{' '}
-                          {po.financeConfirmed ? 'Dicatat' : 'Belum'}
+                {sortedPOs.map((po) => {
+                  const est = hitungEstimasiKirim(po.date, po.leadTimeDays);
+                  const whStatus = po.warehouseStatus ?? (po.warehouseConfirmed ? 'received' : 'pending');
+                  return (
+                    <tr key={po.id} className="hover:bg-slate-50/70 align-top">
+                      <td className="py-3 pr-3 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
+                        {po.docNumber}
+                        <div className="text-[11px] font-sans font-normal text-slate-500 tabular-nums mt-0.5">
+                          {formatDateID(po.date)}
                         </div>
-                      )}
-                    </td>
+                      </td>
+                      <td className="py-3 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">
+                        <div>{po.prNumber}</div>
+                        <div className="text-[11px] text-slate-400">{po.mrNumber}</div>
+                      </td>
+                      <td className="py-3 px-3 text-xs">
+                        <div className="font-semibold text-slate-900">{po.vendorName}</div>
+                        <div className="text-slate-600 mt-0.5">
+                          {po.items
+                            .map((i) => `${i.materialName} (${formatNumber(i.qty)} ${i.uom})`)
+                            .join(', ')}
+                        </div>
+                        {po.decisionNote && (
+                          <div className="text-[11px] text-slate-400 mt-0.5">{po.decisionNote}</div>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-xs text-slate-700 tabular-nums">
+                        <div className="font-medium whitespace-nowrap">{formatDateID(est.tanggal)}</div>
+                        <div className="text-[11px] text-slate-400 whitespace-nowrap">
+                          LT {po.leadTimeDays} hari
+                        </div>
+                        <div
+                          className="text-[10px] text-slate-500 mt-0.5 max-w-[165px]"
+                          title={est.skippedSummary}
+                        >
+                          {est.skippedSummary}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                        {formatRupiah(po.totalAmount)}
+                      </td>
+                      <td className="py-3 px-3">
+                        <StatusBadge status={po.status} />
+                        {po.status === 'Approved' && (
+                          <div className="mt-1.5 space-y-1">
+                            {whStatus === 'rejected' ? (
+                              <div>
+                                <StatusBadge status="WH: Reject" />
+                                {po.warehouseRejectReason && (
+                                  <p className="text-[10px] text-rose-700 mt-0.5 max-w-[160px]">
+                                    {po.warehouseRejectReason}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="text-[11px] text-slate-500">
+                                WH: {whStatus === 'received' ? 'Diterima' : 'Menunggu'}
+                              </div>
+                            )}
+                            <div className="text-[11px] text-slate-500">
+                              Fin: {po.financeConfirmed ? 'Lunas' : 'Belum'}
+                            </div>
+                          </div>
+                        )}
+                      </td>
                     <td className="py-3 pl-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         {po.status === 'Menunggu Approval' && (
@@ -738,7 +765,8 @@ export const ProcurementFlowView: React.FC<ProcurementFlowViewProps> = ({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -825,16 +853,17 @@ export const ProcurementFlowView: React.FC<ProcurementFlowViewProps> = ({
             >
               {state.materials.map((m) => (
                 <option key={m.id} value={m.id}>
+                  {m.currentStock <= m.minStock ? '[Menipis] ' : ''}
                   {m.code} — {m.name} (Stok: {formatNumber(m.currentStock)} / Min:{' '}
                   {formatNumber(m.minStock)} {m.uom})
                 </option>
               ))}
             </select>
             {selectedMrMaterial &&
-              selectedMrMaterial.currentStock < selectedMrMaterial.minStock && (
+              selectedMrMaterial.currentStock <= selectedMrMaterial.minStock && (
                 <p className="text-[11px] text-rose-700 mt-1">
                   Stok saat ini ({formatNumber(selectedMrMaterial.currentStock)}{' '}
-                  {selectedMrMaterial.uom}) di bawah batas minimum (
+                  {selectedMrMaterial.uom}) mencapai / di bawah batas minimum (
                   {formatNumber(selectedMrMaterial.minStock)} {selectedMrMaterial.uom}).
                 </p>
               )}
@@ -954,8 +983,11 @@ export const ProcurementFlowView: React.FC<ProcurementFlowViewProps> = ({
                       <span className="font-mono font-semibold text-slate-900 tabular-nums">
                         Est. {formatRupiah(estTotal)}
                       </span>
-                      <span className="text-slate-600 tabular-nums">
-                        Lead time {vendor.leadTimeDays} hari
+                      <span className="text-right text-slate-600 tabular-nums">
+                        <span className="block">Lead time {vendor.leadTimeDays} hari</span>
+                        <span className="block text-[10px] text-slate-400">
+                          Tiba ± {formatDateID(hitungEstimasiKirim(todayISO(), vendor.leadTimeDays).tanggal)}
+                        </span>
                       </span>
                     </div>
                   </button>
@@ -1046,6 +1078,19 @@ export const ProcurementFlowView: React.FC<ProcurementFlowViewProps> = ({
                     .join(', ')}
                 </span>
               </div>
+              {poPreviewEstimate && (
+                <div className="flex justify-between items-start gap-2">
+                  <span className="text-slate-500">Estimasi Kirim</span>
+                  <span className="text-right">
+                    <span className="font-medium text-slate-900 tabular-nums">
+                      {formatDateID(poPreviewEstimate.tanggal)}
+                    </span>
+                    <span className="block text-[10px] text-slate-500">
+                      {poPreviewEstimate.skippedSummary}
+                    </span>
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between pt-2 border-t border-slate-200 text-sm font-semibold">
                 <span>Total PO</span>
                 <span className="font-mono text-teal-800 tabular-nums">
@@ -1054,21 +1099,6 @@ export const ProcurementFlowView: React.FC<ProcurementFlowViewProps> = ({
               </div>
             </div>
           )}
-
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Syarat Pembayaran
-            </label>
-            <select
-              value={poPaymentTerms}
-              onChange={(e) => setPoPaymentTerms(e.target.value as 'COD' | 'Net 14' | 'Net 30')}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-            >
-              <option value="COD">COD</option>
-              <option value="Net 14">Net 14</option>
-              <option value="Net 30">Net 30</option>
-            </select>
-          </div>
 
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Catatan PO</label>

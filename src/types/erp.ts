@@ -77,9 +77,15 @@ export interface PurchaseRequisition {
   notes: string;
   decisionNote?: string;
   decisionAt?: string;
+  signedBy?: string;
+  signedAt?: string;
 }
 
 export type POStatus = 'Menunggu Approval' | 'Approved' | 'Ditolak';
+
+export type WarehousePOStatus = 'pending' | 'received' | 'rejected';
+
+export type InvoiceRefType = 'VENDOR_INVOICE' | 'PO_REF';
 
 export interface POItem {
   materialId: string;
@@ -101,20 +107,46 @@ export interface PurchaseOrder {
   vendorContact: string;
   estimatedDeliveryDate: string;
   leadTimeDays: number;
-  paymentTerms: 'COD' | 'Net 14' | 'Net 30';
   items: POItem[];
   totalAmount: number;
   status: POStatus;
   notes: string;
   decisionNote?: string;
   decisionAt?: string;
+  signedBy?: string;
+  signedAt?: string;
+  // Warehouse reception & inspection
+  warehouseStatus?: WarehousePOStatus;
   warehouseConfirmed: boolean;
   warehouseConfirmedAt?: string;
   warehouseReceiverName?: string;
   warehouseConditionChecked?: boolean;
+  warehouseRejectReason?: string;
+  warehouseRejectedQty?: number;
+  warehouseRejectedNote?: string;
+  warehouseRejectedAt?: string;
+  // Finance invoice / payment
   financeConfirmed: boolean;
   financeConfirmedAt?: string;
   invoiceNumber?: string;
+  invoiceRefType?: InvoiceRefType;
+}
+
+export type StockMovementType = 'IN' | 'OUT';
+export type StockOutPurpose = 'Produksi' | 'Sampel / R&D' | 'Penyesuaian / Rusak';
+
+export interface StockMovement {
+  id: string;
+  date: string;
+  type: StockMovementType;
+  materialId: string;
+  materialCode: string;
+  materialName: string;
+  uom: string;
+  qty: number;
+  balanceAfter: number;
+  reference: string; // PO number or purpose
+  note?: string;
 }
 
 export interface ToastMessage {
@@ -134,9 +166,9 @@ export type NavSection =
 export type ProcurementTab = 'mr' | 'pr' | 'po';
 
 export type PrintDocRef =
-  | { type: 'MR'; id: string }
-  | { type: 'PR'; id: string }
-  | { type: 'PO'; id: string };
+  | { type: 'MR'; id: string; hidePrices?: boolean }
+  | { type: 'PR'; id: string; hidePrices?: boolean }
+  | { type: 'PO'; id: string; hidePrices?: boolean };
 
 export interface ERPState {
   materials: Material[];
@@ -144,4 +176,5 @@ export interface ERPState {
   mrs: MaterialRequisition[];
   prs: PurchaseRequisition[];
   pos: PurchaseOrder[];
+  stockMovements: StockMovement[];
 }

@@ -3,6 +3,7 @@ import {
   PurchaseOrder,
   PurchaseRequisition,
 } from '../types/erp';
+import { hitungEstimasiKirim } from './deliveryDate';
 
 export function formatRupiah(amount: number): string {
   return new Intl.NumberFormat('id-ID', {
@@ -32,15 +33,10 @@ export function todayISO(): string {
 }
 
 export function addDaysISO(baseDateISO: string, days: number): string {
-  const date = new Date(baseDateISO);
-  if (Number.isNaN(date.getTime())) {
-    const fallback = new Date();
-    fallback.setDate(fallback.getDate() + days);
-    return fallback.toISOString().slice(0, 10);
-  }
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
+  return hitungEstimasiKirim(baseDateISO, days).tanggal;
 }
+
+export { hitungEstimasiKirim, HARI_LIBUR_NASIONAL } from './deliveryDate';
 
 export function generateNextDocNumber(
   prefix: 'MR' | 'PR' | 'PO',

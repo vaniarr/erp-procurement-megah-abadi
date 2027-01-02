@@ -33,7 +33,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenPrint,
 }) => {
   const lowStockMaterials = useMemo(
-    () => state.materials.filter((m) => m.currentStock < m.minStock),
+    () => state.materials.filter((m) => m.currentStock <= m.minStock),
     [state.materials]
   );
 
@@ -108,7 +108,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     {
       step: '4',
       title: 'Warehouse & Finance',
-      desc: `${state.pos.filter((p) => p.status === 'Approved' && !p.warehouseConfirmed).length} tunggu terima · ${state.pos.filter((p) => p.status === 'Approved' && !p.financeConfirmed).length} belum lunas`,
+      desc: (() => {
+        const waitWh = state.pos.filter(
+          (p) =>
+            p.status === 'Approved' &&
+            (p.warehouseStatus ? p.warehouseStatus === 'pending' : !p.warehouseConfirmed)
+        ).length;
+        const rejectWh = state.pos.filter(
+          (p) => p.status === 'Approved' && p.warehouseStatus === 'rejected'
+        ).length;
+        const unpaid = state.pos.filter((p) => p.status === 'Approved' && !p.financeConfirmed).length;
+        return `${waitWh} tunggu terima${rejectWh > 0 ? ` · ${rejectWh} reject` : ''} · ${unpaid} belum lunas`;
+      })(),
       icon: Warehouse,
       action: () => onNavigate('warehouse'),
     },

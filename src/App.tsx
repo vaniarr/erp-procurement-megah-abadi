@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   ERPState,
+  InvoiceRefType,
   Material,
   MaterialRequisition,
   NavSection,
@@ -18,10 +19,12 @@ import {
   ProcurementTab,
   PurchaseOrder,
   PurchaseRequisition,
+  StockMovement,
+  StockOutPurpose,
   ToastMessage,
   Vendor,
 } from './types/erp';
-import { INITIAL_ERP_STATE, STORAGE_KEY } from './data/seedData';
+import { buildInitialERPState, STORAGE_KEY } from './data/seedData';
 import { createId, formatNumber, todayISO } from './utils/format';
 import { BrandMark } from './components/StatusBadge';
 import { ToastContainer } from './components/ToastContainer';
@@ -36,8 +39,8 @@ import { PrintPreviewModal } from './components/PrintPreviewModal';
 function loadInitialState(): ERPState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_ERP_STATE;
-    const parsed = JSON.parse(raw) as ERPState;
+    if (!raw) return buildInitialERPState();
+    const parsed = JSON.parse(raw) as Partial<ERPState>;
     if (
       Array.isArray(parsed.materials) &&
       Array.isArray(parsed.vendors) &&
@@ -45,11 +48,21 @@ function loadInitialState(): ERPState {
       Array.isArray(parsed.prs) &&
       Array.isArray(parsed.pos)
     ) {
-      return parsed;
+      return {
+        materials: parsed.materials,
+        vendors: parsed.vendors,
+        mrs: parsed.mrs,
+        prs: parsed.prs,
+        pos: parsed.pos.map((p) => ({
+          ...p,
+          warehouseStatus: p.warehouseStatus ?? (p.warehouseConfirmed ? 'received' : 'pending'),
+        })),
+        stockMovements: Array.isArray(parsed.stockMovements) ? parsed.stockMovements : [],
+      };
     }
-    return INITIAL_ERP_STATE;
+    return buildInitialERPState();
   } catch {
-    return INITIAL_ERP_STATE;
+    return buildInitialERPState();
   }
 }
 
@@ -189,6 +202,7 @@ export default function App() {
 
   const handleDecisionPR = (prId: string, approved: boolean, note: string) => {
     const target = state.prs.find((p) => p.id === prId);
+    const today = todayISO();
     setState((prev) => ({
       ...prev,
       prs: prev.prs.map((p) =>
@@ -197,7 +211,9 @@ export default function App() {
               ...p,
               status: approved ? 'Disetujui' : 'Ditolak',
               decisionNote: note || (approved ? 'Disetujui Manager.' : 'Ditolak Manager.'),
-              decisionAt: todayISO(),
+              decisionAt: today,
+              signedBy: approved ? 'Manager Procurement' : undefined,
+              signedAt: approved ? today : undefined,
             }
           : p
       ),
@@ -230,6 +246,7 @@ export default function App() {
 
   const handleDecisionPO = (poId: string, approved: boolean, note: string) => {
     const target = state.pos.find((p) => p.id === poId);
+    const today = todayISO();
     setState((prev) => ({
       ...prev,
       pos: prev.pos.map((p) =>
@@ -238,7 +255,9 @@ export default function App() {
               ...p,
               status: approved ? 'Approved' : 'Ditolak',
               decisionNote: note || (approved ? 'Approved oleh Manager.' : 'Ditolak oleh Manager.'),
-              decisionAt: todayISO(),
+              decisionAt: today,
+              signedBy: approved ? 'Manager Procurement' : undefined,
+              signedAt: approved ? today : undefined,
             }
           : p
       ),
@@ -254,7 +273,7 @@ export default function App() {
     }
   };
 
-  // Warehouse receipt confirmation
+  // Warehouse receipt confirmation (supports initial receive & re-receiving replacement goods)
   const handleConfirmWarehouse = (
     poId: string,
     payload: { conditionOk: boolean; receiverName: string; receivedDate: string }
@@ -262,25 +281,52 @@ export default function App() {
     const target = state.pos.find((p) => p.id === poId);
     if (!target || target.warehouseConfirmed) return;
 
-    setState((prev) => ({
-      ...prev,
-      materials: prev.materials.map((mat) => {
+    setState((prev) => {
+      const newMovements: StockMovement[] = [];
+      const updatedMaterials = prev.materials.map((mat) => {
         const received = target.items.find((i) => i.materialId === mat.id);
         if (!received) return mat;
-        return { ...mat, currentStock: mat.currentStock + received.qty };
-      }),
-      pos: prev.pos.map((p) =>
-        p.id === poId
-          ? {
-              ...p,
-              warehouseConfirmed: true,
-              warehouseConfirmedAt: payload.receivedDate,
-              warehouseReceiverName: payload.receiverName,
-              warehouseConditionChecked: payload.conditionOk,
-            }
-          : p
-      ),
-    }));
+        const nextBalance = mat.currentStock + received.qty;
+        newMovements.push({
+          id: createId('sm'),
+          date: payload.receivedDate,
+          type: 'IN',
+          materialId: mat.id,
+          materialCode: mat.code,
+          materialName: mat.name,
+          uom: mat.uom,
+          qty: received.qty,
+          balanceAfter: nextBalance,
+          reference: target.docNumber,
+          note: `Penerimaan barang dari ${target.vendorName}${
+            payload.receiverName ? ` (Oleh: ${payload.receiverName})` : ''
+          }`,
+        });
+        return { ...mat, currentStock: nextBalance };
+      });
+
+      return {
+        ...prev,
+        materials: updatedMaterials,
+        pos: prev.pos.map((p) =>
+          p.id === poId
+            ? {
+                ...p,
+                warehouseStatus: 'received',
+                warehouseConfirmed: true,
+                warehouseConfirmedAt: payload.receivedDate,
+                warehouseReceiverName: payload.receiverName,
+                warehouseConditionChecked: payload.conditionOk,
+                warehouseRejectReason: undefined,
+                warehouseRejectedQty: undefined,
+                warehouseRejectedNote: undefined,
+                warehouseRejectedAt: undefined,
+              }
+            : p
+        ),
+        stockMovements: [...newMovements, ...prev.stockMovements],
+      };
+    });
 
     const itemSummary = target.items
       .map((i) => `+${formatNumber(i.qty)} ${i.uom} ${i.materialName}`)
@@ -292,8 +338,11 @@ export default function App() {
     );
   };
 
-  // Finance invoice / payment confirmation
-  const handleRecordFinancePayment = (poId: string, invoiceNumber: string) => {
+  // Warehouse goods rejection (stock does NOT increase)
+  const handleRejectGoods = (
+    poId: string,
+    payload: { reason: string; rejectedQty: number; note: string }
+  ) => {
     const target = state.pos.find((p) => p.id === poId);
     if (!target) return;
 
@@ -303,36 +352,118 @@ export default function App() {
         p.id === poId
           ? {
               ...p,
-              financeConfirmed: true,
-              financeConfirmedAt: todayISO(),
-              invoiceNumber,
+              warehouseStatus: 'rejected',
+              warehouseConfirmed: false,
+              warehouseRejectReason: payload.reason,
+              warehouseRejectedQty: payload.rejectedQty,
+              warehouseRejectedNote: payload.note,
+              warehouseRejectedAt: todayISO(),
             }
           : p
       ),
     }));
 
     addToast(
+      'warning',
+      `${target.docNumber} Ditolak Warehouse`,
+      `Stok tidak ditambah. Alasan: ${payload.reason}. Pembayaran Finance ditahan.`
+    );
+  };
+
+  // Warehouse outgoing stock recording
+  const handleReduceStock = (payload: {
+    materialId: string;
+    qty: number;
+    purpose: StockOutPurpose;
+    note: string;
+  }) => {
+    const mat = state.materials.find((m) => m.id === payload.materialId);
+    if (!mat || payload.qty <= 0 || payload.qty > mat.currentStock) return;
+
+    const nextBalance = mat.currentStock - payload.qty;
+    const movement: StockMovement = {
+      id: createId('sm'),
+      date: todayISO(),
+      type: 'OUT',
+      materialId: mat.id,
+      materialCode: mat.code,
+      materialName: mat.name,
+      uom: mat.uom,
+      qty: payload.qty,
+      balanceAfter: nextBalance,
+      reference: payload.purpose,
+      note: payload.note.trim() || undefined,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      materials: prev.materials.map((m) =>
+        m.id === payload.materialId ? { ...m, currentStock: Math.max(0, m.currentStock - payload.qty) } : m
+      ),
+      stockMovements: [movement, ...prev.stockMovements],
+    }));
+
+    const nowLow = nextBalance <= mat.minStock;
+    addToast(
+      nowLow ? 'warning' : 'success',
+      `Stok ${mat.name} dikurangi`,
+      `-${formatNumber(payload.qty)} ${mat.uom} (${payload.purpose}). Sisa: ${formatNumber(nextBalance)} ${mat.uom}${
+        nowLow ? ' — Status MENIPIS!' : ''
+      }`
+    );
+  };
+
+  // Finance invoice / payment confirmation & editing
+  const handleRecordFinancePayment = (
+    poId: string,
+    invoiceNumber: string,
+    invoiceRefType: InvoiceRefType
+  ) => {
+    const target = state.pos.find((p) => p.id === poId);
+    if (!target) return;
+    const wasPaid = target.financeConfirmed;
+
+    setState((prev) => ({
+      ...prev,
+      pos: prev.pos.map((p) =>
+        p.id === poId
+          ? {
+              ...p,
+              financeConfirmed: true,
+              financeConfirmedAt: p.financeConfirmedAt ?? todayISO(),
+              invoiceNumber,
+              invoiceRefType,
+            }
+          : p
+      ),
+    }));
+
+    const refLabel = invoiceRefType === 'PO_REF' ? 'Ref PO' : 'Inv Vendor';
+    addToast(
       'success',
-      `${target.docNumber} ditandai Lunas`,
-      `Invoice ${invoiceNumber} berhasil dicatat oleh Finance.`
+      wasPaid ? `Referensi invoice ${target.docNumber} diperbarui` : `${target.docNumber} ditandai Lunas`,
+      `${refLabel}: ${invoiceNumber} berhasil disimpan oleh Finance.`
     );
   };
 
   const handleResetDemo = () => {
-    setState(INITIAL_ERP_STATE);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_ERP_STATE));
+    const fresh = buildInitialERPState();
+    setState(fresh);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
     setResetModalOpen(false);
     addToast('info', 'Data demo dikembalikan', 'Seluruh data kembali ke kondisi awal presentasi.');
   };
 
   // Live sidebar badge counters
-  const lowStockCount = state.materials.filter((m) => m.currentStock < m.minStock).length;
+  const lowStockCount = state.materials.filter((m) => m.currentStock <= m.minStock).length;
   const pendingFlowCount =
     state.mrs.filter((m) => m.status === 'Diajukan').length +
     state.prs.filter((p) => p.status === 'Menunggu Approval' || p.status === 'Disetujui').length +
     state.pos.filter((p) => p.status === 'Menunggu Approval').length;
   const warehousePendingCount = state.pos.filter(
-    (p) => p.status === 'Approved' && !p.warehouseConfirmed
+    (p) =>
+      p.status === 'Approved' &&
+      (p.warehouseStatus ? p.warehouseStatus === 'pending' : !p.warehouseConfirmed)
   ).length;
   const financePendingCount = state.pos.filter(
     (p) => p.status === 'Approved' && !p.financeConfirmed
@@ -554,7 +685,11 @@ export default function App() {
           {activeSection === 'warehouse' && (
             <WarehouseView
               pos={state.pos}
+              materials={state.materials}
+              stockMovements={state.stockMovements}
               onConfirmReceive={handleConfirmWarehouse}
+              onRejectGoods={handleRejectGoods}
+              onReduceStock={handleReduceStock}
               onOpenPrint={setPrintRef}
             />
           )}

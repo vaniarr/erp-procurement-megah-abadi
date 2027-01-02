@@ -31,6 +31,13 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
   onQuickCreateMR,
 }) => {
   const [tab, setTab] = useState<'materials' | 'vendors'>(initialTab);
+  const [stockFilter, setStockFilter] = useState<'all' | 'low'>('all');
+
+  const lowStockCount = materials.filter((m) => m.currentStock <= m.minStock).length;
+  const displayedMaterials =
+    stockFilter === 'low'
+      ? materials.filter((m) => m.currentStock <= m.minStock)
+      : materials;
 
   // Material modal
   const [matOpen, setMatOpen] = useState(false);
@@ -209,82 +216,118 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
       </p>
 
       {tab === 'materials' && (
-        <section className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
-                  <th className="text-left py-2.5 pr-3">Kode</th>
-                  <th className="text-left py-2.5 px-3">Nama Material</th>
-                  <th className="text-right py-2.5 px-3">Stok</th>
-                  <th className="text-right py-2.5 px-3">Stok Min</th>
-                  <th className="text-right py-2.5 px-3">Harga Standar</th>
-                  <th className="text-left py-2.5 px-3">Status</th>
-                  <th className="text-right py-2.5 pl-3">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {materials.map((m) => {
-                  const isLow = m.currentStock < m.minStock;
-                  return (
-                    <tr
-                      key={m.id}
-                      className={isLow ? 'bg-rose-50/35 hover:bg-rose-50/60' : 'hover:bg-slate-50/70'}
-                    >
-                      <td className="py-3 pr-3 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">
-                        {m.code}
-                      </td>
-                      <td className="py-3 px-3 font-medium text-slate-900">
-                        {m.name}
-                        <span className="text-xs font-normal text-slate-400 ml-2">
-                          {m.vendorCategory}
-                        </span>
-                      </td>
-                      <td
-                        className={`py-3 px-3 text-right font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
-                          isLow ? 'text-rose-700' : 'text-slate-900'
-                        }`}
-                      >
-                        {formatNumber(m.currentStock)} {m.uom}
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap">
-                        {formatNumber(m.minStock)} {m.uom}
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap">
-                        {formatRupiah(m.standardPrice)}
-                      </td>
-                      <td className="py-3 px-3">
-                        <StatusBadge status={isLow ? 'Menipis' : 'Aman'} />
-                      </td>
-                      <td className="py-3 pl-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => onQuickCreateMR(m)}
-                            className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-                              isLow
-                                ? 'bg-teal-700 hover:bg-teal-800 text-white'
-                                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                            }`}
-                          >
-                            + Buat MR
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openEditMat(m)}
-                            className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100"
-                            title="Edit material"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setStockFilter('all')}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                  stockFilter === 'all'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Semua Material ({materials.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStockFilter('low')}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                  stockFilter === 'low'
+                    ? 'bg-rose-600 text-white shadow-sm'
+                    : 'text-rose-700 hover:bg-rose-50'
+                }`}
+              >
+                Hanya Stok Menipis ({lowStockCount})
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Batas <span className="font-semibold text-rose-700">Menipis</span>: stok &le; stok minimum.
+            </p>
           </div>
+
+          {displayedMaterials.length === 0 ? (
+            <div className="py-10 text-center text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg">
+              Tidak ada material dengan stok menipis. Seluruh stok berada di atas batas minimum.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
+                    <th className="text-left py-2.5 pr-3">Kode</th>
+                    <th className="text-left py-2.5 px-3">Nama Material</th>
+                    <th className="text-right py-2.5 px-3">Stok</th>
+                    <th className="text-right py-2.5 px-3">Stok Min</th>
+                    <th className="text-right py-2.5 px-3">Harga Standar</th>
+                    <th className="text-left py-2.5 px-3">Status</th>
+                    <th className="text-right py-2.5 pl-3">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {displayedMaterials.map((m) => {
+                    const isLow = m.currentStock <= m.minStock;
+                    return (
+                      <tr
+                        key={m.id}
+                        className={isLow ? 'bg-rose-50/35 hover:bg-rose-50/60' : 'hover:bg-slate-50/70'}
+                      >
+                        <td className="py-3 pr-3 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">
+                          {m.code}
+                        </td>
+                        <td className="py-3 px-3 font-medium text-slate-900">
+                          {m.name}
+                          <span className="text-xs font-normal text-slate-400 ml-2">
+                            {m.vendorCategory}
+                          </span>
+                        </td>
+                        <td
+                          className={`py-3 px-3 text-right font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
+                            isLow ? 'text-rose-700' : 'text-slate-900'
+                          }`}
+                        >
+                          {formatNumber(m.currentStock)} {m.uom}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap">
+                          {formatNumber(m.minStock)} {m.uom}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap">
+                          {formatRupiah(m.standardPrice)}
+                        </td>
+                        <td className="py-3 px-3">
+                          <StatusBadge status={isLow ? 'Menipis' : 'Aman'} />
+                        </td>
+                        <td className="py-3 pl-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onQuickCreateMR(m)}
+                              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                                isLow
+                                  ? 'bg-teal-700 hover:bg-teal-800 text-white'
+                                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                              }`}
+                            >
+                              + Buat MR
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditMat(m)}
+                              className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                              title="Edit material"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       )}
 
