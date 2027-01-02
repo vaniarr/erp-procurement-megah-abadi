@@ -189,7 +189,13 @@ export default function App() {
       prs: [pr, ...prev.prs],
       mrs: prev.mrs.map((m) =>
         m.id === sourceMrId
-          ? { ...m, status: 'Diproses ke PR', linkedPrNumber: pr.docNumber }
+          ? {
+              ...m,
+              status: 'Diproses ke PR',
+              linkedPrNumber: pr.docNumber,
+              validatedBy: 'Staff Procurement',
+              validatedAt: pr.date,
+            }
           : m
       ),
     }));

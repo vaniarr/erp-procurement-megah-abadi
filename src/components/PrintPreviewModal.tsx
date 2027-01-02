@@ -306,7 +306,9 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             </div>
 
             <div>
-              <p className="text-slate-500">Disetujui Oleh,</p>
+              <p className="text-slate-500">
+                {mr ? 'Diterima & Divalidasi Oleh,' : 'Disetujui Oleh,'}
+              </p>
               <div className="h-20 flex flex-col items-center justify-center">
                 {mr ? (
                   mr.status === 'Diproses ke PR' ? (
@@ -314,13 +316,29 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                       <span className="font-mono text-xs font-bold tracking-[0.15em] px-3.5 py-1.5 border-2 border-teal-700 bg-teal-50 text-teal-800 rounded rotate-[-2deg] select-none">
                         ✓ SIGNED · PROSES PR
                       </span>
-                      <span className="text-[10px] text-slate-400 mt-1.5">
-                        Ditandatangani secara digital
+                      <span className="text-[10px] text-slate-400 mt-1.5 tabular-nums">
+                        {formatDateID(
+                          mr.validatedAt ??
+                            (mr.linkedPrNumber
+                              ? state.prs.find((p) => p.docNumber === mr.linkedPrNumber)?.date
+                              : undefined) ??
+                            mr.date
+                        )}{' '}
+                        · Ditandatangani secara digital
+                      </span>
+                    </>
+                  ) : mr.status === 'Ditolak' ? (
+                    <>
+                      <span className="font-mono text-xs font-bold tracking-[0.14em] px-3.5 py-1.5 border-2 border-rose-700 bg-rose-50 text-rose-800 rounded rotate-[-3deg] select-none">
+                        REJECTED · DITOLAK
+                      </span>
+                      <span className="text-[10px] text-rose-600 mt-1.5 tabular-nums">
+                        {formatDateID(mr.rejectedAt ?? mr.validatedAt ?? mr.date)} · Ditandatangani secara digital
                       </span>
                     </>
                   ) : (
                     <span className="text-xs italic text-slate-400">
-                      (Menunggu Tanda Tangan)
+                      (Menunggu Validasi)
                     </span>
                   )
                 ) : isManagerApproved ? (

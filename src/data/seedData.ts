@@ -165,6 +165,8 @@ export function buildInitialERPState(): ERPState {
         ],
         status: 'Diproses ke PR',
         linkedPrNumber: 'PR-2026-001',
+        validatedBy: 'Staff Procurement',
+        validatedAt: '2026-12-11',
       },
       // Rantai 002 (Aktif di Warehouse & Finance)
       {
@@ -185,6 +187,8 @@ export function buildInitialERPState(): ERPState {
         ],
         status: 'Diproses ke PR',
         linkedPrNumber: 'PR-2026-002',
+        validatedBy: 'Staff Procurement',
+        validatedAt: '2026-12-16',
       },
       // Rantai 003 (PO menunggu approval)
       {
@@ -205,6 +209,8 @@ export function buildInitialERPState(): ERPState {
         ],
         status: 'Diproses ke PR',
         linkedPrNumber: 'PR-2026-003',
+        validatedBy: 'Staff Procurement',
+        validatedAt: '2026-12-19',
       },
       // Rantai 004 (PR disetujui, siap terbitkan PO)
       {
@@ -225,6 +231,8 @@ export function buildInitialERPState(): ERPState {
         ],
         status: 'Diproses ke PR',
         linkedPrNumber: 'PR-2026-004',
+        validatedBy: 'Staff Procurement',
+        validatedAt: '2026-12-22',
       },
       // Rantai 005 (PR menunggu approval)
       {
@@ -245,6 +253,8 @@ export function buildInitialERPState(): ERPState {
         ],
         status: 'Diproses ke PR',
         linkedPrNumber: 'PR-2026-005',
+        validatedBy: 'Staff Procurement',
+        validatedAt: '2026-12-24',
       },
       // Rantai 006 (MR baru, siap diproses ke PR)
       {

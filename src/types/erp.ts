@@ -24,7 +24,7 @@ export interface Vendor {
   contact: string;
 }
 
-export type MRStatus = 'Diajukan' | 'Diproses ke PR';
+export type MRStatus = 'Diajukan' | 'Diproses ke PR' | 'Ditolak';
 
 export interface MRItem {
   materialId: string;
@@ -44,6 +44,9 @@ export interface MaterialRequisition {
   items: MRItem[];
   status: MRStatus;
   linkedPrNumber?: string;
+  validatedBy?: string;
+  validatedAt?: string;
+  rejectedAt?: string;
 }
 
 export type PRStatus =
